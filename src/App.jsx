@@ -1736,7 +1736,6 @@ function App() {
   const [pitch, setPitch] = useState(INIT_PITCH);
   const [tab, setTab]     = useState("input");
   const [notif, setNotif] = useState(null);
-  const [csvModal, setCsvModal] = useState(null); // null | string(CSV text)
   const timer = useRef(null);
 
   const dispatchGame = useCallback(a => dispatch(p => gameReducer(p, a)), []);
@@ -1810,8 +1809,20 @@ function App() {
 
     // BOMなしでモーダル表示（コピー用）
     const csvPlain = [header, ...rows].join("\n");
-    setCsvModal(csvPlain);
-  }, [game.pitchHistory, setCsvModal]);
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + csvPlain], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}`;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `pitch_log_${dateStr}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showNotif("CSVを保存しました", "walk");
+    }, [game.pitchHistory, showNotif]);
 
   const halfLabel = game.half === "top" ? "表" : "裏";
   const total = game.pitchHistory.length;
@@ -1828,40 +1839,6 @@ function App() {
           </div>
         )}
 
-        {/* CSVモーダル */}
-        {csvModal !== null && (
-          <div style={{position:"fixed",inset:0,zIndex:800,background:"rgba(0,0,0,0.88)",display:"flex",flexDirection:"column",maxWidth:480,margin:"0 auto"}} onClick={()=>setCsvModal(null)}>
-            <div style={{margin:"auto 0",background:"var(--surface2)",borderRadius:"16px 16px 0 0",padding:16,maxHeight:"80dvh",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
-              {/* ヘッダー */}
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
-                <div style={{fontFamily:"var(--font-mono)",fontSize:11,color:"var(--slate-light)",letterSpacing:1}}>
-                  📊 CSV — {game.pitchHistory.length}球
-                </div>
-                <div style={{display:"flex",gap:8}}>
-                  <button onClick={()=>{
-                    if(navigator.clipboard){
-                      navigator.clipboard.writeText(csvModal).then(()=>showNotif("コピーしました","walk"));
-                    } else {
-                      // フォールバック: テキスト選択
-                      const ta = document.querySelector("#csv-textarea");
-                      if(ta){ ta.select(); document.execCommand("copy"); showNotif("コピーしました","walk"); }
-                    }
-                  }} style={{padding:"6px 14px",borderRadius:8,border:"none",background:"var(--blue-light)",color:"#fff",fontFamily:"var(--font-body)",fontSize:12,fontWeight:700,cursor:"pointer"}}>
-                    📋 全コピー
-                  </button>
-                  <button onClick={()=>setCsvModal(null)} style={{width:32,height:32,borderRadius:8,border:"1px solid var(--border2)",background:"var(--surface3)",color:"var(--slate-light)",fontSize:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
-                </div>
-              </div>
-              {/* テキストエリア */}
-              <textarea id="csv-textarea" readOnly value={csvModal}
-                style={{flex:1,minHeight:200,maxHeight:"55dvh",background:"var(--navy)",color:"var(--dim)",fontFamily:"var(--font-mono)",fontSize:10,lineHeight:1.6,padding:10,borderRadius:8,border:"1px solid var(--border2)",resize:"none",outline:"none",overflowY:"auto"}}
-              />
-              <div style={{marginTop:10,fontSize:10,color:"var(--slate)",fontFamily:"var(--font-mono)",textAlign:"center"}}>
-                「全コピー」→ メモ帳 / Numbers / Excelなどに貼り付け
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* ヘッダー */}
         {(()=>{
